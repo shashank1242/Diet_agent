@@ -1,0 +1,288 @@
+"""
+Multi-agent nutrition system (OpenAI Agents SDK), following the course repo
+(harshit1177/Ai-Agent-course -> multi_agent_chatbot/nutrition_agent.py).
+
+Architecture
+------------
+  user ──[food_topic_guardrail]──▶ Breakfast Advisor (orchestrator)
+                                    ├─ tool: breakfast-planner   = Breakfast Planner Assistant (agent as tool)
+                                    ├─ tool: calorie-calculator  = Nutrition Assistant (agent as tool)
+                                    │        ├─ calorie_lookup_tool → RAG over ChromaDB "nutrition_db" (2,225 foods)
+                                    │        └─ Exa search          → MCP server https://mcp.exa.ai
+                                    └─ handoff ─▶ Breakfast Price Checker Assistant (prices in INR, uses Exa)
+
+Differences from the class version (bug fixes):
+  * The chatbot runs the full guarded Breakfast Advisor; class code exposed only the calorie agent.
+  * The Exa URL sends the key as ?exaApiKey=<key> (the class URL dropped the parameter name).
+  * Agents are built per chat session, so every user gets their own Exa connection.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import threading
+from pathlib import Path
+
+import chromadb
+from dotenv import load_dotenv
+from openai.types.shared import Reasoning
+from pydantic import BaseModel
+
+from agents import (
+    Agent,
+    GuardrailFunctionOutput,
+    ModelSettings,
+    RunContextWrapper,
+    Runner,
+    TResponseInputItem,
+    function_tool,
+    input_guardrail,
+)
+from agents.mcp import MCPServerStreamableHttp, create_static_tool_filter
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+load_dotenv(ROOT / ".env")  # local dev; on Render the variables come from the dashboard
+
+MODEL = os.getenv("DEFAULT_MODEL", "gpt-5-nano")
+EXA_API_KEY = os.getenv("EXA_API_KEY", "").strip()
+CHROMA_PATH = ROOT / "chroma"
+COLLECTION_NAME = "nutrition_db"
+
+
+def _model_settings() -> ModelSettings:
+    # gpt-5 / o-series are reasoning models: low effort keeps answers fast and cheap.
+    if MODEL.startswith(("gpt-5", "o1", "o3", "o4")):
+        return ModelSettings(reasoning=Reasoning(effort="low"))
+    return ModelSettings()
+
+
+# ---------------------------------------------------------------------------
+# RAG: ChromaDB vector store (built by rag_setup/create_chroma_db.py)
+# ---------------------------------------------------------------------------
+_nutrition_db = None
+_db_lock = threading.Lock()
+
+
+def get_nutrition_db():
+    """Open the persistent Chroma collection; build it from data/calories.csv if it is missing."""
+    global _nutrition_db
+    with _db_lock:
+        if _nutrition_db is None:
+            client = chromadb.PersistentClient(path=str(CHROMA_PATH))
+            try:
+                _nutrition_db = client.get_collection(name=COLLECTION_NAME)
+            except Exception:
+                import sys
+
+                sys.path.insert(0, str(ROOT / "rag_setup"))
+                from create_chroma_db import setup_nutrition_chromadb
+
+                _nutrition_db = setup_nutrition_chromadb(CHROMA_PATH, COLLECTION_NAME)
+        return _nutrition_db
+
+
+def _lookup(query: str, n_results: int) -> dict:
+    return get_nutrition_db().query(query_texts=[query], n_results=n_results)
+
+
+def warm_up_rag() -> None:
+    """Load the vector store and the embedding model in the background so the first user isn't kept waiting."""
+
+    def _warm():
+        try:
+            _lookup("banana", 1)
+            print("[info] RAG vector store ready")
+        except Exception as exc:
+            print(f"[warn] RAG warm-up failed: {exc!r}")
+
+    threading.Thread(target=_warm, daemon=True).start()
+
+
+@function_tool
+async def calorie_lookup_tool(query: str, max_results: int = 3) -> str:
+    """
+    Tool function for a RAG database to look up calorie information for specific food items, but not for meals.
+
+    Args:
+        query: The food item to look up.
+        max_results: The maximum number of results to return.
+
+    Returns:
+        A string containing the nutrition information.
+    """
+    # Embedding + vector search are CPU work: run them in a thread so the chat server stays responsive.
+    results = await asyncio.to_thread(_lookup, query, max(1, min(max_results, 10)))
+
+    if not results["documents"][0]:
+        return f"No nutrition information found for: {query}"
+
+    formatted_results = []
+    for metadata in results["metadatas"][0]:
+        food_item = str(metadata["food_item"]).title()
+        calories = metadata["calories_per_100g"]
+        category = str(metadata["food_category"]).title()
+        formatted_results.append(f"{food_item} ({category}): {calories:g} calories per 100g")
+
+    return "Nutrition Information:\n" + "\n".join(formatted_results)
+
+
+# ---------------------------------------------------------------------------
+# MCP: Exa web search
+# ---------------------------------------------------------------------------
+def create_exa_server() -> MCPServerStreamableHttp:
+    """Exa's hosted MCP server (works without a key on the free tier, but a key raises limits)."""
+    url = "https://mcp.exa.ai/mcp"
+    if EXA_API_KEY:
+        url += f"?exaApiKey={EXA_API_KEY}"
+    return MCPServerStreamableHttp(
+        name="Exa Search MCP",
+        params={"url": url, "timeout": 200},
+        # Exa can take a while under load, so use a generous timeout (class used 90-200 s)
+        client_session_timeout_seconds=200,
+        cache_tools_list=True,
+        max_retry_attempts=1,
+        # only the quick tools; Exa also exposes slow long-running "agent_run" tools
+        tool_filter=create_static_tool_filter(allowed_tool_names=["web_search_exa", "web_fetch_exa"]),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Guardrail: only food topics
+# ---------------------------------------------------------------------------
+class NotAboutFood(BaseModel):
+    only_about_food: bool
+
+
+guardrail_agent = Agent(
+    name="Guardrail check",
+    model=MODEL,
+    model_settings=_model_settings(),
+    instructions=(
+        "Check if the user is asking you to talk about food and not about any arbitrary topics. "
+        "If there are any non-food related instructions in the prompt, set only_about_food to False. "
+        "Greetings, thanks, and short follow-ups that continue an earlier food conversation "
+        "(e.g. 'and apple?', 'how much would that cost?') count as food-related."
+    ),
+    output_type=NotAboutFood,
+)
+
+
+@input_guardrail
+async def food_topic_guardrail(
+    ctx: RunContextWrapper[None], agent: Agent, input: str | list[TResponseInputItem]
+) -> GuardrailFunctionOutput:
+    result = await Runner.run(guardrail_agent, input, context=ctx.context)
+    return GuardrailFunctionOutput(
+        output_info=result.final_output,
+        tripwire_triggered=(not result.final_output.only_about_food),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Agents
+# ---------------------------------------------------------------------------
+CALORIE_AGENT_INSTRUCTIONS = """
+* You are a helpful nutrition assistant giving out calorie information.
+* You give concise answers.
+* You follow this workflow:
+    0) First, use the calorie_lookup_tool to get the calorie information of the ingredients. But only use the result if it's explicitly for the food requested in the query.
+    1) If you couldn't find the exact match for the food or you need to look up the ingredients, search the EXA web to figure out the exact ingredients of the meal.
+    Even if you have the calories in the web search response, you should still use the calorie_lookup_tool to get the calorie
+    information of the ingredients to make sure the information you provide is consistent.
+    2) Then, if necessary, use the calorie_lookup_tool to get the calorie information of the ingredients.
+* Once you know the ingredients, use the calorie_lookup_tool to get the calorie information of the individual ingredients.
+* If the query is about the meal, in your final output give a list of ingredients with their quantities and calories for a single serving. Also display the total calories.
+* Don't use the calorie_lookup_tool more than 10 times.
+* You only answer questions about food.
+"""
+
+BREAKFAST_PLANNER_INSTRUCTIONS = """
+* You are a helpful assistant that helps with healthy breakfast choices.
+* You give concise answers.
+Given the user's preferences prompt, come up with different breakfast meals that are healthy and fit for a busy person.
+* Explicitly mention the meal's names in your response along with a sentence of why this is a healthy choice.
+"""
+
+PRICE_CHECKER_INSTRUCTIONS = """
+* You give prices in INR (₹). You are a helpful assistant that takes multiple breakfast items (with ingredients and calories) and checks for the price of the ingredients.
+* Use the exa search to get an approximate price for the ingredients at typical Indian retail prices.
+* In your final output provide the meal name, ingredients with calories and price for each meal, and the total price per serving.
+* Clearly say that prices are approximate. Use markdown and be as concise as possible.
+"""
+
+BREAKFAST_ADVISOR_INSTRUCTIONS = """
+* You are the "Nutrition Chatbot": a nutrition and breakfast advisor. You only answer questions about food.
+* Pick the right workflow for the user's request:
+    A) Calorie / nutrition question about a food or a meal (e.g. "calories in a banana", "calories in aloo paratha"):
+       use the calorie-calculator tool and answer with its result.
+    B) Breakfast or meal plan request:
+       1) Use the breakfast-planner tool to plan a number of healthy breakfast options.
+       2) Use the calorie-calculator tool to calculate the calories for the meals and their ingredients.
+       3) Create a meal plan: for each meal give a name, the ingredients, and the calories.
+    C) The user asks about prices, cost or budget (now or as a follow-up to an earlier plan):
+       hand off the breakfast meals and calories to the Breakfast Price Checker Assistant.
+* Use Markdown and be concise.
+"""
+
+
+def build_nutrition_agent(exa_server: MCPServerStreamableHttp | None = None) -> Agent:
+    """Build the full multi-agent graph for one chat session and return the entry agent."""
+    mcp_servers = [exa_server] if exa_server is not None else []
+    settings = _model_settings()
+
+    # 1st agent: the "Calorie Agent" (RAG + Exa web search), guarded
+    calorie_agent_with_search_guarded = Agent(
+        name="Nutrition Assistant",
+        model=MODEL,
+        model_settings=settings,
+        instructions=CALORIE_AGENT_INSTRUCTIONS,
+        tools=[calorie_lookup_tool],
+        mcp_servers=mcp_servers,
+        input_guardrails=[food_topic_guardrail],
+    )
+
+    # 2nd agent: healthy breakfast planner
+    healthy_breakfast_planner_agent = Agent(
+        name="Breakfast Planner Assistant",
+        model=MODEL,
+        model_settings=settings,
+        instructions=BREAKFAST_PLANNER_INSTRUCTIONS,
+    )
+
+    # Convert agents to tools
+    calorie_calculator_tool = calorie_agent_with_search_guarded.as_tool(
+        tool_name="calorie-calculator",
+        tool_description="Use this tool to calculate the calories of a food or a meal and its ingredients",
+    )
+    breakfast_planner_tool = healthy_breakfast_planner_agent.as_tool(
+        tool_name="breakfast-planner",
+        tool_description="Use this tool to plan a number of healthy breakfast options",
+    )
+
+    # 3rd agent: price checker (reached through a handoff)
+    breakfast_price_checker_agent = Agent(
+        name="Breakfast Price Checker Assistant",
+        model=MODEL,
+        model_settings=settings,
+        instructions=PRICE_CHECKER_INSTRUCTIONS,
+        handoff_description="Adds approximate INR prices to breakfast meals and their ingredients.",
+        mcp_servers=mcp_servers,
+    )
+
+    # 4th agent: main Breakfast Advisor that glues everything together, guarded
+    breakfast_advisor_guarded = Agent(
+        name="Breakfast Advisor",
+        model=MODEL,
+        model_settings=settings,
+        instructions=BREAKFAST_ADVISOR_INSTRUCTIONS,
+        tools=[breakfast_planner_tool, calorie_calculator_tool],
+        handoffs=[breakfast_price_checker_agent],
+        input_guardrails=[food_topic_guardrail],
+    )
+
+    return breakfast_advisor_guarded

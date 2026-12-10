@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="60" viewBox="0 0 300 60">
+  <rect x="6" y="6" width="290" height="50" fill="#0a0a0a"/>
+  <rect x="2" y="2" width="290" height="50" fill="#ffe500" stroke="#0a0a0a" stroke-width="3"/>
+  <rect x="12" y="12" width="30" height="30" fill="#ff5ca8" stroke="#0a0a0a" stroke-width="3"/>
+  <text x="27" y="34" text-anchor="middle" font-family="Archivo Black, Arial Black, Impact, sans-serif" font-size="18" fill="#0a0a0a">N</text>
+  <text x="52" y="35" font-family="Archivo Black, Arial Black, Impact, sans-serif" font-size="20" letter-spacing="0.5" fill="#0a0a0a">NUTRITION HELPER</text>
+</svg>

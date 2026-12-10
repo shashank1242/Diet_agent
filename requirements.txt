@@ -1,0 +1,8 @@
+# Tested with Python 3.13.5 (same as Render's PYTHON_VERSION)
+chainlit==2.12.0
+openai-agents==0.27.0
+chromadb==1.5.9
+python-dotenv==1.2.4
+# chainlit -> literalai -> traceloop-sdk breaks with newer OpenTelemetry; keep these pinned
+opentelemetry-sdk==1.39.1
+traceloop-sdk==0.61.0

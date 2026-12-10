@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#0a0a0a" opacity="0.18"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="1000" fill="#ff5ca8"/>
+  <rect width="800" height="1000" fill="url(#dots)"/>
+  <rect x="0" y="0" width="10" height="1000" fill="#0a0a0a"/>
+
+  <!-- headline block -->
+  <rect x="92" y="132" width="600" height="250" fill="#0a0a0a"/>
+  <rect x="80" y="120" width="600" height="250" fill="#ffe500" stroke="#0a0a0a" stroke-width="6"/>
+  <text x="110" y="225" font-family="Archivo Black, Arial Black, Impact, sans-serif" font-size="92" fill="#0a0a0a">EAT</text>
+  <text x="110" y="330" font-family="Archivo Black, Arial Black, Impact, sans-serif" font-size="92" fill="#0a0a0a">SMARTER.</text>
+
+  <!-- sticker: circle -->
+  <circle cx="648" cy="470" r="92" fill="#0a0a0a"/>
+  <circle cx="638" cy="460" r="92" fill="#2ee59d" stroke="#0a0a0a" stroke-width="6"/>
+  <text x="638" y="448" text-anchor="middle" font-family="Archivo Black, Arial Black, Impact, sans-serif" font-size="30" fill="#0a0a0a">2,225</text>
+  <text x="638" y="484" text-anchor="middle" font-family="Space Mono, Courier New, monospace" font-size="20" font-weight="700" fill="#0a0a0a">FOODS · RAG</text>
+
+  <!-- agent list -->
+  <rect x="92" y="462" width="440" height="330" fill="#0a0a0a"/>
+  <rect x="80" y="450" width="440" height="330" fill="#ffffff" stroke="#0a0a0a" stroke-width="6"/>
+  <rect x="80" y="450" width="440" height="56" fill="#0a0a0a"/>
+  <text x="104" y="488" font-family="Space Mono, Courier New, monospace" font-size="24" font-weight="700" fill="#ffe500">// 4 AGENTS ON DUTY</text>
+  <g font-family="Space Grotesk, Arial, sans-serif" font-size="27" font-weight="700" fill="#0a0a0a">
+    <rect x="104" y="532" width="22" height="22" fill="#ffe500" stroke="#0a0a0a" stroke-width="3"/>
+    <text x="142" y="552">Breakfast Advisor</text>
+    <rect x="104" y="590" width="22" height="22" fill="#2ee59d" stroke="#0a0a0a" stroke-width="3"/>
+    <text x="142" y="610">Breakfast Planner</text>
+    <rect x="104" y="648" width="22" height="22" fill="#5b8cff" stroke="#0a0a0a" stroke-width="3"/>
+    <text x="142" y="668">Nutrition Assistant</text>
+    <rect x="104" y="706" width="22" height="22" fill="#ff7a1a" stroke="#0a0a0a" stroke-width="3"/>
+    <text x="142" y="726">Price Checker (₹)</text>
+  </g>
+
+  <!-- tags -->
+  <g font-family="Space Mono, Courier New, monospace" font-size="22" font-weight="700">
+    <rect x="86" y="836" width="150" height="48" fill="#0a0a0a"/>
+    <rect x="80" y="830" width="150" height="48" fill="#5b8cff" stroke="#0a0a0a" stroke-width="4"/>
+    <text x="155" y="862" text-anchor="middle" fill="#0a0a0a">MCP</text>
+    <rect x="262" y="836" width="200" height="48" fill="#0a0a0a"/>
+    <rect x="256" y="830" width="200" height="48" fill="#ffffff" stroke="#0a0a0a" stroke-width="4"/>
+    <text x="356" y="862" text-anchor="middle" fill="#0a0a0a">GUARDRAILS</text>
+    <rect x="488" y="836" width="170" height="48" fill="#0a0a0a"/>
+    <rect x="482" y="830" width="170" height="48" fill="#ffe500" stroke="#0a0a0a" stroke-width="4"/>
+    <text x="567" y="862" text-anchor="middle" fill="#0a0a0a">MEMORY</text>
+  </g>
+</svg>

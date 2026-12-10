@@ -1,0 +1,17 @@
+# secrets
+.env
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+# chainlit runtime files
+.files/
+multi_agent_chatbot/.files/
+*.db
+# mlflow
+mlruns/
+mlflow.db
+mlartifacts/
+# stray chainlit config created when chainlit is imported from the repo root
+/.chainlit/

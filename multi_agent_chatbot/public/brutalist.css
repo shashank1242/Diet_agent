@@ -1,0 +1,240 @@
+/* =====================================================================
+   NEO-BRUTALIST THEME for Chainlit (Nutrition Helper)
+   Thick black borders · hard offset shadows · square corners ·
+   loud flat colours · chunky grotesk + mono type.
+   Colours/fonts live in public/theme.json; this file styles components.
+   ===================================================================== */
+
+:root {
+  --bru-ink: #0a0a0a;
+  --bru-paper: #f4efe1;
+  --bru-white: #ffffff;
+  --bru-yellow: #ffe500;
+  --bru-pink: #ff5ca8;
+  --bru-green: #2ee59d;
+  --bru-blue: #5b8cff;
+  --bru-orange: #ff7a1a;
+  --bru-line: 3px solid var(--bru-ink);
+  --bru-shadow: 5px 5px 0 0 var(--bru-ink);
+  --bru-shadow-lg: 8px 8px 0 0 var(--bru-ink);
+}
+
+/* ---------- canvas: paper with a dotted grid ---------- */
+html, body {
+  background-color: var(--bru-paper) !important;
+  background-image: radial-gradient(rgba(10, 10, 10, 0.16) 1px, transparent 1.2px) !important;
+  background-size: 22px 22px !important;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  color: var(--bru-ink);
+}
+
+/* no soft corners anywhere */
+*, *::before, *::after { border-radius: 0 !important; }
+
+::selection { background: var(--bru-pink); color: var(--bru-ink); }
+
+/* ---------- typography ---------- */
+h1, h2, h3, h4 {
+  font-family: 'Archivo Black', 'Space Grotesk', sans-serif !important;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+code, pre, kbd { font-family: 'Space Mono', ui-monospace, monospace !important; }
+
+/* ---------- header bar: yellow, thick bottom rule ---------- */
+#header {
+  background: var(--bru-yellow) !important;
+  border-bottom: var(--bru-line) !important;
+  box-shadow: 0 4px 0 0 var(--bru-ink);
+}
+#header button {
+  border: 2px solid var(--bru-ink) !important;
+  background: var(--bru-white) !important;
+  box-shadow: 3px 3px 0 0 var(--bru-ink);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+#header button:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--bru-ink); }
+#header button:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* dark mode would fight the look: hide the toggle */
+#theme-toggle { display: none !important; }
+
+/* login page: hard divider next to the poster */
+img[src*="login.svg"] { border-left: 6px solid var(--bru-ink); }
+
+/* ---------- welcome screen + logo ---------- */
+#welcome-screen img {
+  background: var(--bru-yellow);
+  border: var(--bru-line);
+  box-shadow: var(--bru-shadow-lg);
+  padding: 10px;
+  transform: rotate(-3deg);
+}
+
+/* ---------- starter cards: chunky, multi-coloured, press-down ---------- */
+#starters { gap: 14px !important; }
+#starters button {
+  background: var(--bru-white) !important;
+  border: var(--bru-line) !important;
+  box-shadow: var(--bru-shadow) !important;
+  font-weight: 700 !important;
+  color: var(--bru-ink) !important;
+  padding: 14px 16px !important;
+  transition: transform .08s ease, box-shadow .08s ease, background .12s ease;
+}
+#starters button:nth-child(4n + 1):hover { background: var(--bru-yellow) !important; }
+#starters button:nth-child(4n + 2):hover { background: var(--bru-pink) !important; }
+#starters button:nth-child(4n + 3):hover { background: var(--bru-green) !important; }
+#starters button:nth-child(4n + 4):hover { background: var(--bru-blue) !important; }
+#starters button:hover { transform: translate(-3px, -3px); box-shadow: var(--bru-shadow-lg) !important; }
+#starters button:active { transform: translate(5px, 5px); box-shadow: none !important; }
+
+/* ---------- message composer ---------- */
+#message-composer {
+  background: var(--bru-white) !important;
+  border: var(--bru-line) !important;
+  box-shadow: var(--bru-shadow-lg) !important;
+}
+#message-composer:focus-within { box-shadow: 8px 8px 0 0 var(--bru-pink) !important; }
+#chat-input {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-size: 1rem !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+#chat-input:focus, #chat-input:focus-visible { outline: none !important; box-shadow: none !important; }
+#chat-input::placeholder { color: #555 !important; font-family: 'Space Mono', monospace; }
+#chat-submit, #stop-button {
+  background: var(--bru-pink) !important;
+  color: var(--bru-ink) !important;
+  border: 2px solid var(--bru-ink) !important;
+  box-shadow: 3px 3px 0 0 var(--bru-ink);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+#chat-submit:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--bru-ink); }
+#chat-submit:active { transform: translate(3px, 3px); box-shadow: none; }
+#chat-submit:disabled { background: #d8d3c4 !important; box-shadow: none; }
+
+/* ---------- user messages: yellow sticker blocks ---------- */
+[data-step-type="user_message"] [class*="rounded-3xl"] {
+  background: var(--bru-yellow) !important;
+  border: var(--bru-line) !important;
+  box-shadow: var(--bru-shadow) !important;
+  font-weight: 500;
+}
+
+/* ---------- assistant messages: white cards ---------- */
+.ai-message .message-content {
+  background: var(--bru-white);
+  border: var(--bru-line);
+  box-shadow: var(--bru-shadow);
+  padding: 16px 20px;
+}
+.ai-message .message-name {
+  font-family: 'Space Mono', monospace !important;
+  text-transform: uppercase;
+  font-weight: 700;
+  background: var(--bru-ink);
+  color: var(--bru-yellow);
+  padding: 1px 8px;
+  display: inline-block;
+}
+/* avatar */
+.ai-message img, .ai-message [class*="avatar"] {
+  border: 2px solid var(--bru-ink) !important;
+  background: var(--bru-yellow) !important;
+}
+
+/* markdown inside answers */
+.message-content strong { background: linear-gradient(transparent 55%, var(--bru-yellow) 55%); }
+.message-content a { color: var(--bru-ink) !important; text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--bru-pink); }
+.message-content :not(pre) > code {
+  background: var(--bru-yellow);
+  border: 2px solid var(--bru-ink);
+  padding: 0 4px;
+  font-size: .85em;
+}
+.message-content pre { border: var(--bru-line) !important; box-shadow: var(--bru-shadow); }
+.message-content table { border-collapse: collapse !important; border: var(--bru-line) !important; }
+.message-content th {
+  background: var(--bru-ink) !important;
+  color: var(--bru-yellow) !important;
+  font-family: 'Space Mono', monospace;
+  text-transform: uppercase;
+  font-size: .78rem;
+}
+.message-content th, .message-content td { border: 2px solid var(--bru-ink) !important; padding: 6px 10px !important; }
+.message-content tr:nth-child(even) td { background: #fbf8ef; }
+.message-content ul > li::marker { color: var(--bru-pink); font-weight: 900; }
+.message-content blockquote { border-left: 6px solid var(--bru-ink) !important; background: var(--bru-paper); padding: 6px 12px; }
+
+/* horizontal rule (Chainlit renders <hr> as a separator div) */
+.message-content [role="none"][data-orientation="horizontal"] {
+  height: 3px !important;
+  background: var(--bru-ink) !important;
+  margin: 14px 0 10px !important;
+}
+/* monitoring footer = the paragraph right after the final rule (paragraphs are role="article") */
+.message-content [role="none"][data-orientation="horizontal"] + [role="article"] {
+  align-self: flex-start;
+  width: fit-content;
+  font-family: 'Space Mono', monospace !important;
+  font-size: .72rem !important;
+  line-height: 1.5;
+  background: var(--bru-ink);
+  color: var(--bru-green);
+  padding: 4px 10px;
+}
+.message-content [role="none"][data-orientation="horizontal"] + [role="article"] * {
+  font-style: normal !important;
+  font-family: inherit !important;
+  color: inherit !important;
+}
+
+/* ---------- tool calls & handoffs (steps) ---------- */
+[data-step-type="tool"] button, [data-step-type="run"] button {
+  font-family: 'Space Mono', monospace !important;
+  font-size: .8rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  border: 2px solid var(--bru-ink) !important;
+  background: var(--bru-green) !important;
+  color: var(--bru-ink) !important;
+  padding: 2px 10px !important;
+  box-shadow: 3px 3px 0 0 var(--bru-ink);
+}
+[data-step-type="run"] button { background: var(--bru-blue) !important; }
+[data-step-type="tool"] pre, [data-step-type="run"] pre { border: 2px solid var(--bru-ink) !important; box-shadow: none; }
+
+/* ---------- dialogs, popovers, settings panel, login ---------- */
+[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper] > * {
+  border: var(--bru-line) !important;
+  box-shadow: var(--bru-shadow-lg) !important;
+  background: var(--bru-white) !important;
+}
+input:not(#chat-input), textarea:not(#chat-input), select, [role="combobox"] {
+  border: 2px solid var(--bru-ink) !important;
+  background: var(--bru-white) !important;
+  font-family: 'Space Grotesk', sans-serif;
+}
+input:not(#chat-input):focus, textarea:not(#chat-input):focus, [role="combobox"]:focus { outline: 3px solid var(--bru-pink) !important; outline-offset: 1px; }
+button[type="submit"] {
+  background: var(--bru-yellow) !important;
+  color: var(--bru-ink) !important;
+  border: var(--bru-line) !important;
+  box-shadow: var(--bru-shadow) !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+button[type="submit"]:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 0 var(--bru-ink) !important; }
+button[type="submit"]:active { transform: translate(5px, 5px); box-shadow: none !important; }
+#chat-submit[type="submit"] { box-shadow: 3px 3px 0 0 var(--bru-ink) !important; }
+
+/* ---------- chunky scrollbars ---------- */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: var(--bru-paper); border-left: 2px solid var(--bru-ink); }
+::-webkit-scrollbar-thumb { background: var(--bru-ink); border: 3px solid var(--bru-paper); }
+::-webkit-scrollbar-thumb:hover { background: var(--bru-pink); }

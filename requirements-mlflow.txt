@@ -1,0 +1,3 @@
+# Optional, for local monitoring demos only (too heavy for Render's free 512 MB instance)
+-r requirements.txt
+mlflow==3.18.1
