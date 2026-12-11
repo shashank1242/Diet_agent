@@ -21,7 +21,7 @@ Memory: SQLiteSession per chat · UI: Chainlit (login, starters, settings, steps
 |---|---|
 | Agent = instructions + model + tools | `Agent(...)` in `multi_agent_chatbot/nutrition_agent.py` |
 | Tool calling | `@function_tool calorie_lookup_tool` |
-| **RAG** | `data/calories.csv` → `rag_setup/create_chroma_db.py` → `chroma/` (ChromaDB, all-MiniLM-L6-v2 embeddings) → semantic search in `calorie_lookup_tool` |
+| **RAG** | `data/calories.csv` → `rag_setup/create_chroma_db.py` → `chroma/` (ChromaDB, OpenAI text-embedding-3-small embeddings) → semantic search in `calorie_lookup_tool` |
 | MCP | `MCPServerStreamableHttp` → Exa (`create_exa_server`), limited to search/fetch tools |
 | Multi-agent: agents as tools | `.as_tool("calorie-calculator")`, `.as_tool("breakfast-planner")` |
 | Multi-agent: handoff | `handoffs=[breakfast_price_checker_agent]` |

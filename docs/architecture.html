@@ -159,7 +159,7 @@ footer{font-size:14px;color:var(--mute)}
       <text class="k b" x="732" y="446" font-size="15">ChromaDB</text>
       <text class="k m" x="732" y="466" font-size="11">nutrition_db</text>
       <text class="k" x="732" y="486" font-size="12">2,225 foods · kcal/100 g</text>
-      <text class="k" x="732" y="502" font-size="12">MiniLM embeddings</text>
+      <text class="k" x="732" y="502" font-size="12">OpenAI embeddings</text>
 
       <text class="k b" x="972" y="118" font-size="16">OpenAI API</text>
       <text class="k m" x="972" y="140" font-size="12">gpt-5-nano</text>
@@ -352,7 +352,7 @@ footer{font-size:14px;color:var(--mute)}
     <li><b>Agents as tools for calories and plans, handoff for prices</b>The Advisor needs the calorie and plan results back so it can combine them into one answer. Price questions are a separate job, so the Price Checker takes over the conversation.</li>
     <li><b>One guardrail, on the entry agent</b>Off-topic messages are stopped before any real work. A second check inside the Nutrition Assistant cost about 2.8 s per call in the MLflow trace and added nothing, so it was removed.</li>
     <li><b>RAG first, web search second, data cleaned</b>The local store answers common foods in under half a second with no API cost. Exa is a fallback for foods missing from the 2,225-item table, such as paneer. Known bad rows (egg at 97 kcal/100 g) are corrected when the store is built.</li>
-    <li><b>Vector store committed to Git</b>Render’s free tier has no persistent disk, so the 12 MB ChromaDB folder ships with the code and needs no build step.</li>
+    <li><b>Vector store committed to Git</b>Render’s free tier has no persistent disk, so the ChromaDB folder ships with the code and needs no build step. Embeddings come from OpenAI’s API rather than a local ONNX model, which kept pushing the 512 MB instance out of memory.</li>
     <li><b>Fewer, bigger calls</b>Meal plans send all meals to the calorie agent in one call, and the Price Checker is forced to search once. Exa is limited to two tools with a 20 s connect timeout, so if it is down the chat still starts.</li>
     <li><b>MLflow is optional and local</b>Tracing turns on only when its URI is set, and errors are caught, so the deployed app never depends on the monitoring server.</li>
   </ul>

@@ -74,15 +74,15 @@ def get_nutrition_db():
     global _nutrition_db
     with _db_lock:
         if _nutrition_db is None:
+            import sys
+
+            sys.path.insert(0, str(ROOT / "rag_setup"))
+            from create_chroma_db import embedding_function, setup_nutrition_chromadb
+
             client = chromadb.PersistentClient(path=str(CHROMA_PATH))
             try:
-                _nutrition_db = client.get_collection(name=COLLECTION_NAME)
+                _nutrition_db = client.get_collection(name=COLLECTION_NAME, embedding_function=embedding_function())
             except Exception:
-                import sys
-
-                sys.path.insert(0, str(ROOT / "rag_setup"))
-                from create_chroma_db import setup_nutrition_chromadb
-
                 _nutrition_db = setup_nutrition_chromadb(CHROMA_PATH, COLLECTION_NAME)
         return _nutrition_db
 
@@ -92,7 +92,7 @@ def _lookup(query: str, n_results: int) -> dict:
 
 
 def warm_up_rag() -> None:
-    """Load the vector store and the embedding model in the background so the first user isn't kept waiting."""
+    """Open the vector store in the background so the first user isn't kept waiting."""
 
     def _warm():
         try:

@@ -2,8 +2,9 @@
 Build the RAG vector store: data/calories.csv  ->  ChromaDB collection "nutrition_db" in ./chroma
 
 Same approach as the course's rag_setup.ipynb: one document per food item with rich text for
-semantic search, plus metadata for exact values. Embeddings use Chroma's built-in
-all-MiniLM-L6-v2 model (runs locally, so no API key or cost).
+semantic search, plus metadata for exact values. Embeddings use OpenAI's text-embedding-3-small
+through Chroma's OpenAIEmbeddingFunction (needs OPENAI_API_KEY; embedding all foods costs well under
+a cent). A local ONNX model was used before, but it pushed the 512 MB Render free tier out of memory.
 
 Usage (from the repo root):
     python rag_setup/create_chroma_db.py
@@ -13,11 +14,20 @@ import csv
 from pathlib import Path
 
 import chromadb
+from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "data" / "calories.csv"
 CHROMA_PATH = ROOT / "chroma"
 COLLECTION_NAME = "nutrition_db"
+EMBED_MODEL = "text-embedding-3-small"
+load_dotenv(ROOT / ".env")  # local runs; on Render OPENAI_API_KEY comes from the dashboard
+
+
+def embedding_function() -> OpenAIEmbeddingFunction:
+    """Embeddings for both building and querying the store (must be the same model)."""
+    return OpenAIEmbeddingFunction(model_name=EMBED_MODEL, api_key_env_var="OPENAI_API_KEY")
 
 
 # Data cleaning: known wrong rows in the Kaggle CSV, fixed at build time so the CSV stays the original.
@@ -92,6 +102,7 @@ def setup_nutrition_chromadb(chroma_path: Path = CHROMA_PATH, collection_name: s
     collection = client.create_collection(
         name=collection_name,
         metadata={"description": "Nutrition database with calorie and food information"},
+        embedding_function=embedding_function(),
     )
     data = prepare_nutrition_documents()
     batch = 500  # add in batches to keep memory low
