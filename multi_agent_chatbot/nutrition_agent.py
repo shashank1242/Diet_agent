@@ -39,6 +39,7 @@ from agents import (
     function_tool,
     input_guardrail,
 )
+from agents.extensions.handoff_prompt import RECOMMENDED_PROMPT_PREFIX
 from agents.mcp import MCPServerStreamableHttp, create_static_tool_filter
 
 # ---------------------------------------------------------------------------
@@ -197,6 +198,13 @@ CALORIE_AGENT_INSTRUCTIONS = """
     2) Then, if necessary, use the calorie_lookup_tool to get the calorie information of the ingredients.
 * Once you know the ingredients, use the calorie_lookup_tool to get the calorie information of the individual ingredients.
 * If the query is about the meal, in your final output give a list of ingredients with their quantities and calories for a single serving. Also display the total calories.
+* Database values are per 100 g of the food as listed, which is usually raw or dry. When the meal uses a cooked
+  grain or legume (chickpeas, rajma, dal, rice, oats, pasta), convert first: cooked food has roughly 1/3 to 1/2 the
+  calories per 100 g of the dry food (e.g. chickpeas: about 364 kcal dry vs 164 kcal cooked per 100 g).
+  Convert cups and spoons to grams before multiplying (1 cup cooked chickpeas is about 165 g).
+* Sanity-check database values. The database has some wrong rows (for example it lists a whole egg at 97 kcal per
+  100 g, but a boiled egg is about 155 kcal per 100 g). If a value is far (more than about 25%) from standard
+  nutrition data you know, verify it with the EXA web search and use the verified value.
 * Don't use the calorie_lookup_tool more than 10 times.
 * You only answer questions about food.
 """
@@ -208,14 +216,15 @@ Given the user's preferences prompt, come up with different breakfast meals that
 * Explicitly mention the meal's names in your response along with a sentence of why this is a healthy choice.
 """
 
-PRICE_CHECKER_INSTRUCTIONS = """
-* You give prices in INR (₹). You are a helpful assistant that takes multiple breakfast items (with ingredients and calories) and checks for the price of the ingredients.
-* Use the exa search to get an approximate price for the ingredients at typical Indian retail prices.
-* In your final output provide the meal name, ingredients with calories and price for each meal, and the total price per serving.
-* Clearly say that prices are approximate. Use markdown and be as concise as possible.
+PRICE_CHECKER_INSTRUCTIONS = f"""{RECOMMENDED_PROMPT_PREFIX}
+* You give food prices in INR (₹). The conversation has been handed to you: answer the user's price, cost or budget question yourself, now, in this reply.
+* Work out the meals to price: the breakfast meals from earlier in the conversation if there are any, otherwise the food or meal the user named. If no ingredients are given, assume a typical home recipe for one serving.
+* Use the web_search_exa tool (at least one search) to find typical Indian retail prices for the main ingredients. If search fails, estimate from typical Indian retail prices and say so.
+* In your final output give, for each meal: the meal name, its ingredients with quantity, calories if known, and price, then the total price per serving.
+* Clearly say that prices are approximate. Use markdown and be concise.
 """
 
-BREAKFAST_ADVISOR_INSTRUCTIONS = """
+BREAKFAST_ADVISOR_INSTRUCTIONS = f"""{RECOMMENDED_PROMPT_PREFIX}
 * You are the "Nutrition Chatbot": a nutrition and breakfast advisor. You only answer questions about food.
 * Pick the right workflow for the user's request:
     A) Calorie / nutrition question about a food or a meal (e.g. "calories in a banana", "calories in aloo paratha"):
@@ -264,11 +273,14 @@ def build_nutrition_agent(exa_server: MCPServerStreamableHttp | None = None) -> 
         tool_description="Use this tool to plan a number of healthy breakfast options",
     )
 
-    # 3rd agent: price checker (reached through a handoff)
+    # 3rd agent: price checker (reached through a handoff).
+    # With Exa connected, force a web search on its first turn (the SDK resets tool_choice
+    # after the first tool call, so it cannot loop); otherwise it estimates from its own knowledge.
+    price_settings = settings.resolve(ModelSettings(tool_choice="required")) if mcp_servers else settings
     breakfast_price_checker_agent = Agent(
         name="Breakfast Price Checker Assistant",
         model=MODEL,
-        model_settings=settings,
+        model_settings=price_settings,
         instructions=PRICE_CHECKER_INSTRUCTIONS,
         handoff_description="Adds approximate INR prices to breakfast meals and their ingredients.",
         mcp_servers=mcp_servers,

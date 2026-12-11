@@ -5,6 +5,8 @@ It's based on the course repo [`harshit1177/Ai-Agent-course`](https://github.com
 
 ## Architecture
 
+Full diagrams (agent graph, a timed request, MLflow monitoring): [`docs/architecture.html`](docs/architecture.html), also served by the app at `/public/architecture.html` and linked from its header.
+
 ```
 User ─▶ 🛡️ food_topic_guardrail ─▶ 🧭 Breakfast Advisor (orchestrator / entry agent)
                                     ├─ 🔧 breakfast-planner   = 🍳 Breakfast Planner Assistant   (agent as tool)
@@ -59,9 +61,13 @@ To rebuild the vector store: `python rag_setup/create_chroma_db.py` (from the re
 **MLflow demo (optional, local):**
 ```bash
 pip install -r requirements-mlflow.txt
-mlflow ui --port 5000                                     # in a second terminal
-# add MLFLOW_TRACKING_URI=http://127.0.0.1:5000 to .env, restart the chatbot, then open http://127.0.0.1:5000 → Traces
+# terminal 1 (start this first: the app connects to it once, at startup)
+mlflow server --host 127.0.0.1 --port 5000 --backend-store-uri sqlite:///mlflow.db
+# add MLFLOW_TRACKING_URI=http://127.0.0.1:5000 to .env, then in terminal 2:
+cd multi_agent_chatbot && chainlit run agentic_chatbot.py --port 8000
+# chat at http://localhost:8000, then open http://127.0.0.1:5000 → nutrition-chatbot → Traces
 ```
+`mlflow.openai.autolog()` records each message as one trace, with a nested span for every agent, tool call, handoff, guardrail and LLM call (latency and tokens included).
 
 ## Deploy on Render (free tier)
 

@@ -20,6 +20,29 @@ CHROMA_PATH = ROOT / "chroma"
 COLLECTION_NAME = "nutrition_db"
 
 
+# Data cleaning: known wrong rows in the Kaggle CSV, fixed at build time so the CSV stays the original.
+# (FoodCategory, FoodItem) -> correct kcal per 100 g (USDA FoodData Central values).
+CORRECTIONS = {
+    ("BakingIngredients", "Egg"): 143,  # CSV says 97; a raw whole egg is ~143 kcal/100 g
+    ("Spreads", "Egg"): 143,  # duplicate of the whole-egg row with the same wrong value
+}
+# Common breakfast items missing from the CSV.
+EXTRA_ROWS = [
+    {"FoodCategory": "BakingIngredients", "FoodItem": "Boiled Egg", "per100grams": "100g",
+     "Cals_per100grams": "155 cal", "KJ_per100grams": "649 kJ"},
+]
+
+
+def _rows(csv_path: Path):
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            fixed = CORRECTIONS.get((row["FoodCategory"], row["FoodItem"]))
+            if fixed is not None:
+                row = {**row, "Cals_per100grams": f"{fixed} cal", "KJ_per100grams": f"{round(fixed * 4.184)} kJ"}
+            yield row
+    yield from EXTRA_ROWS
+
+
 def _number(value: str, unit: str) -> float:
     try:
         return float(value.replace(unit, "").strip())
@@ -30,32 +53,31 @@ def _number(value: str, unit: str) -> float:
 def prepare_nutrition_documents(csv_path: Path = CSV_PATH) -> dict:
     """Convert the nutrition CSV into ChromaDB-ready documents, metadata and ids."""
     documents, metadatas, ids = [], [], []
-    with open(csv_path, newline="", encoding="utf-8") as f:
-        for index, row in enumerate(csv.DictReader(f)):
-            cals = _number(row["Cals_per100grams"], "cal")
-            kj = _number(row["KJ_per100grams"], "kJ")
-            cals_txt = f"{cals:g}"
-            documents.append(
-                f"Food: {row['FoodItem']}\n"
-                f"Category: {row['FoodCategory']}\n"
-                "Nutritional Information:\n"
-                f"- Calories: {cals_txt} per 100g\n"
-                f"- Energy: {kj:g} kJ per 100g\n"
-                f"- Serving size reference: {row['per100grams']}\n\n"
-                f"This is a {row['FoodCategory'].lower()} food item that provides "
-                f"{cals_txt} calories per 100 grams."
-            )
-            metadatas.append(
-                {
-                    "food_item": row["FoodItem"].lower(),
-                    "food_category": row["FoodCategory"].lower(),
-                    "calories_per_100g": cals,
-                    "kj_per_100g": kj,
-                    "serving_info": row["per100grams"],
-                    "keywords": f"{row['FoodItem'].lower()} {row['FoodCategory'].lower()}".replace(" ", "_"),
-                }
-            )
-            ids.append(f"food_{index}")
+    for index, row in enumerate(_rows(csv_path)):
+        cals = _number(row["Cals_per100grams"], "cal")
+        kj = _number(row["KJ_per100grams"], "kJ")
+        cals_txt = f"{cals:g}"
+        documents.append(
+            f"Food: {row['FoodItem']}\n"
+            f"Category: {row['FoodCategory']}\n"
+            "Nutritional Information:\n"
+            f"- Calories: {cals_txt} per 100g\n"
+            f"- Energy: {kj:g} kJ per 100g\n"
+            f"- Serving size reference: {row['per100grams']}\n\n"
+            f"This is a {row['FoodCategory'].lower()} food item that provides "
+            f"{cals_txt} calories per 100 grams."
+        )
+        metadatas.append(
+            {
+                "food_item": row["FoodItem"].lower(),
+                "food_category": row["FoodCategory"].lower(),
+                "calories_per_100g": cals,
+                "kj_per_100g": kj,
+                "serving_info": row["per100grams"],
+                "keywords": f"{row['FoodItem'].lower()} {row['FoodCategory'].lower()}".replace(" ", "_"),
+            }
+        )
+        ids.append(f"food_{index}")
     return {"documents": documents, "metadatas": metadatas, "ids": ids}
 
 
