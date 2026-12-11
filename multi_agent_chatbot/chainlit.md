@@ -13,3 +13,5 @@ Set your **diet type and goal** with the ⚙️ button next to the message box.
 | 🛡️ **Guardrail** | Blocks questions that aren't about food |
 
 Click a 🔧 step to see each tool call, and check the footer under every reply for time taken, tokens and the agents that were used.
+
+📐 **[See the full architecture diagrams](/public/architecture.html)**: agent graph, a timed request and MLflow monitoring.

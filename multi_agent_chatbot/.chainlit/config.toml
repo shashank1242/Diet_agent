@@ -192,6 +192,12 @@ default_avatar_file_url = ""
 #     icon_url = "https://avatars.githubusercontent.com/u/128686189?s=200&v=4"
 #     url = "https://github.com/Chainlit/chainlit/issues"
 #     target = "_blank" (default)  # Optional: "_self", "_parent", "_top".
+[[UI.header_links]]
+    name = "Architecture"
+    display_name = "Architecture"
+    icon_url = "/public/favicon.svg"
+    url = "/public/architecture.html"
+    target = "_blank"
 
 [meta]
 generated_by = "2.12.0"

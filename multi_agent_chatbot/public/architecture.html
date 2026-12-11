@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrition Helper architecture</title>
+<meta name="claude:search" content="Architecture diagrams for a multi-agent nutrition chatbot built with Chainlit and the OpenAI Agents SDK, deployed on Render, and for the MLflow tracing setup that monitors it. Shows the agent graph, RAG store, MCP web search, a real request timeline and the trace export path. Styled as a neo-brutalist poster with thick black borders and flat yellow, pink and green blocks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE work: a technical architecture sheet for a viva, dense and exact
+   IDEA the app's own neo-brutalist UI printed as a wiring poster: paper, black rules, flat stickers
+   PICTURE two hand-drawn system diagrams plus a real span waterfall from an MLflow trace
+   COLOUR paper ground, black ink, yellow lead, pink guardrails, green data, blue external, orange handoff
+   TYPE Archivo Black titles + Space Grotesk text, Space Mono only for code names
+   LAYOUT yellow title band, sticky section links, each diagram full width with its tables beneath; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe1,#14130f);--ink:light-dark(#0a0a0a,#f4efe1);--card:light-dark(#ffffff,#211f19);--zone:light-dark(#fffbe3,#1c1b14);--ext:light-dark(#eef2ff,#161a26);--mute:light-dark(#4a4740,#b9b3a3);--rule:light-dark(#0a0a0a,#f4efe1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:#ffe500;color:#0a0a0a;border-bottom:4px solid #0a0a0a}
+h1,h2{font-family:"Archivo Black",Impact,sans-serif;font-weight:400;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:10px}
+h3{font-size:18px;margin:28px 0 8px}
+.lede{font-size:clamp(17px,1.6vw,20px);max-width:62ch;margin:14px 0 0}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.facts span{background:#fff;border:2px solid #0a0a0a;box-shadow:3px 3px 0 #0a0a0a;padding:4px 10px;font-size:14px;white-space:nowrap}
+nav{position:sticky;top:0;z-index:5;background:var(--ink);padding:10px max(5vw,16px)}
+nav .scroll{display:flex;gap:8px;max-width:1240px;margin:0 auto}
+nav a{flex:none;color:var(--bg);text-decoration:none;font-weight:700;font-size:15px;padding:8px 12px;border:2px solid var(--bg)}
+nav a:hover,nav a:focus-visible{background:#ffe500;color:#0a0a0a;border-color:#ffe500;outline:none}
+section+section{border-top:4px solid var(--rule)}
+p{max-width:72ch}
+.card{background:var(--card);border:3px solid var(--rule);box-shadow:6px 6px 0 var(--rule);padding:clamp(10px,1.6vw,18px)}
+.scroll{overflow-x:auto}
+figure{margin:18px 0 0}
+figure .scroll svg{display:block;width:100%;min-width:940px;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:12px;max-width:80ch}
+svg text{font-family:"Space Grotesk",system-ui,sans-serif;fill:var(--ink)}
+svg .k{fill:#0a0a0a}
+svg .m{font-family:"Space Mono",ui-monospace,monospace}
+svg .b{font-weight:700}
+code{font-family:"Space Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:3px solid var(--rule);font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+th{background:var(--ink);color:var(--bg);font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;align-items:start}
+.wf{margin-top:18px}
+.axis,.row{display:grid;grid-template-columns:minmax(150px,17em) minmax(0,1fr) 4.2em;gap:10px;align-items:center}
+.axis{font-size:13px;color:var(--mute);margin-bottom:4px}
+.ticks{position:relative;height:18px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.row{padding:3px 0}
+.lab{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab.d1{padding-left:1.1em}.lab.d2{padding-left:2.2em}
+.track{position:relative;height:22px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 14%,transparent) 0 1px,transparent 1px 25%)}
+.bar{position:absolute;top:2px;bottom:2px;border:2px solid #0a0a0a;min-width:6px}
+.dur{font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-top:14px}
+.key i{display:inline-block;width:14px;height:14px;border:2px solid #0a0a0a;vertical-align:-2px;margin-right:6px}
+.note{font-size:14px;color:var(--mute)}
+.nw code{white-space:nowrap;overflow-wrap:normal;display:inline-block}
+ul.dec{padding:0;margin:0;list-style:none;display:grid;gap:14px}
+ul.dec li{background:var(--card);border:3px solid var(--rule);padding:12px 14px}
+ul.dec b{display:block;margin-bottom:2px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);font-weight:700;float:inline-start;width:6.5em;margin-inline-start:-7em}.axis,.row{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.4em;gap:6px}.lab{font-size:13px}.facts span{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.bar{animation:grow .6s ease-out both}@keyframes grow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>Nutrition Helper architecture</h1>
+    <p class="lede">Two systems. A multi-agent chatbot that answers food questions and runs on Render, and an MLflow tracing layer on the laptop that records every agent, tool and LLM call it makes, without changing the agent code.</p>
+    <div class="facts"><span>4 agents + 1 guardrail agent</span><span>RAG over 2,225 foods</span><span>Exa web search via MCP</span><span>Chainlit UI on Render</span><span>MLflow 3.18 traces</span></div>
+  </div>
+</header>
+
+<nav aria-label="Sections"><div class="scroll"><a href="#chatbot">Chatbot</a><a href="#request">One message</a><a href="#monitoring">MLflow monitoring</a><a href="#decisions">Design choices</a></div></nav>
+
+<section class="band" id="chatbot"><div class="wrap">
+  <h2>The chatbot: one orchestrator agent delegates to three specialists</h2>
+  <p>Chainlit handles login, settings, memory and streaming. Every message goes to the <b>Breakfast Advisor</b>, which uses two agents as tools and hands price questions over to a third. All agents call the OpenAI API; nutrition facts come from a local ChromaDB store first and the web second.</p>
+  <figure class="card">
+    <div class="scroll">
+    <svg viewBox="0 0 1200 580" role="img" aria-label="Chatbot architecture: browser to Chainlit app on Render, which runs the Breakfast Advisor agent; it calls the Breakfast Planner and Nutrition Assistant as tools and hands off to the Price Checker; the Nutrition Assistant searches ChromaDB; agents call the OpenAI API and the Exa MCP server.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      </defs>
+      <g style="color:var(--ink)" stroke="currentColor" stroke-width="2.5" fill="none">
+        <!-- zones -->
+        <rect x="20" y="40" width="150" height="520" style="fill:var(--card)"/>
+        <rect x="190" y="40" width="740" height="520" style="fill:var(--zone)" stroke-width="3"/>
+        <rect x="950" y="40" width="230" height="520" style="fill:var(--ext)"/>
+      </g>
+      <text x="32" y="66" class="b" font-size="15">Browser</text>
+      <text x="204" y="66" class="b" font-size="15">Render web service · free tier · Python 3.13.5</text>
+      <text x="962" y="66" class="b" font-size="15">Cloud APIs</text>
+
+      <!-- shadows + boxes -->
+      <g stroke="#0a0a0a" stroke-width="2.5">
+        <rect x="39" y="254" width="120" height="76" fill="var(--ink)" stroke="none"/><rect x="35" y="250" width="120" height="76" fill="#ffffff"/>
+        <rect x="214" y="94" width="150" height="440" fill="var(--ink)" stroke="none"/><rect x="210" y="90" width="150" height="440" fill="#ffffff"/>
+        <rect x="474" y="104" width="180" height="58" fill="var(--ink)" stroke="none"/><rect x="470" y="100" width="180" height="58" fill="#ff5ca8"/>
+        <rect x="474" y="224" width="180" height="90" fill="var(--ink)" stroke="none"/><rect x="470" y="220" width="180" height="90" fill="#ffe500"/>
+        <rect x="474" y="424" width="180" height="80" fill="var(--ink)" stroke="none"/><rect x="470" y="420" width="180" height="80" fill="#ff7a1a"/>
+        <rect x="724" y="94" width="180" height="78" fill="var(--ink)" stroke="none"/><rect x="720" y="90" width="180" height="78" fill="#ffffff"/>
+        <rect x="724" y="209" width="180" height="112" fill="var(--ink)" stroke="none"/><rect x="720" y="205" width="180" height="112" fill="#ffffff"/>
+        <rect x="724" y="424" width="180" height="90" fill="var(--ink)" stroke="none"/><rect x="720" y="420" width="180" height="90" fill="#2ee59d"/>
+        <rect x="964" y="94" width="206" height="110" fill="var(--ink)" stroke="none"/><rect x="960" y="90" width="206" height="110" fill="#5b8cff"/>
+        <rect x="964" y="304" width="206" height="110" fill="var(--ink)" stroke="none"/><rect x="960" y="300" width="206" height="110" fill="#5b8cff"/>
+      </g>
+
+      <!-- box text -->
+      <text class="k b" x="95" y="284" font-size="16" text-anchor="middle">You</text>
+      <text class="k" x="95" y="306" font-size="13" text-anchor="middle">chat page</text>
+
+      <text class="k b" x="222" y="116" font-size="16">Chainlit app</text>
+      <text class="k m" x="222" y="136" font-size="11">agentic_chatbot.py</text>
+      <g class="k" font-size="14">
+        <text class="k" x="222" y="180">Password login</text>
+        <text class="k" x="222" y="240">Diet + goal</text><text class="k" x="222" y="258">settings</text>
+        <text class="k" x="222" y="310">Per-chat memory</text><text class="k m" x="222" y="328" font-size="11">SQLiteSession</text>
+        <text class="k" x="222" y="380">Live streaming</text>
+        <text class="k" x="222" y="430">Tool + handoff</text><text class="k" x="222" y="448">steps shown</text>
+        <text class="k" x="222" y="496">Reply footer</text><text class="k" x="222" y="514" font-size="12">time · tokens · agents</text>
+      </g>
+      <g stroke="#0a0a0a" stroke-width="1"><line x1="222" y1="200" x2="348" y2="200"/><line x1="222" y1="276" x2="348" y2="276"/><line x1="222" y1="346" x2="348" y2="346"/><line x1="222" y1="400" x2="348" y2="400"/><line x1="222" y1="466" x2="348" y2="466"/></g>
+
+      <text class="k m b" x="560" y="126" font-size="13" text-anchor="middle">food_topic_guardrail</text>
+      <text class="k" x="560" y="146" font-size="12" text-anchor="middle">blocks non-food questions</text>
+
+      <text class="k b" x="560" y="254" font-size="17" text-anchor="middle">Breakfast Advisor</text>
+      <text class="k" x="560" y="274" font-size="13" text-anchor="middle">orchestrator · entry agent</text>
+      <text class="k m" x="560" y="294" font-size="12" text-anchor="middle">gpt-5-nano</text>
+
+      <text class="k b" x="560" y="452" font-size="16" text-anchor="middle">Price Checker</text>
+      <text class="k" x="560" y="472" font-size="12" text-anchor="middle">takes over the chat</text>
+      <text class="k" x="560" y="488" font-size="12" text-anchor="middle">₹ prices via web search</text>
+
+      <text class="k b" x="732" y="114" font-size="15">Breakfast Planner</text>
+      <text class="k m" x="732" y="134" font-size="11">breakfast-planner</text>
+      <text class="k" x="732" y="154" font-size="12">called as a tool · no tools</text>
+
+      <text class="k b" x="732" y="229" font-size="15">Nutrition Assistant</text>
+      <text class="k m" x="732" y="249" font-size="11">calorie-calculator</text>
+      <text class="k" x="732" y="270" font-size="12">called as a tool</text>
+      <text class="k" x="732" y="288" font-size="12">own guardrail too</text>
+      <text class="k" x="732" y="306" font-size="12">RAG first, web second</text>
+
+      <text class="k b" x="732" y="446" font-size="15">ChromaDB</text>
+      <text class="k m" x="732" y="466" font-size="11">nutrition_db</text>
+      <text class="k" x="732" y="486" font-size="12">2,225 foods · kcal/100 g</text>
+      <text class="k" x="732" y="502" font-size="12">MiniLM embeddings</text>
+
+      <text class="k b" x="972" y="118" font-size="16">OpenAI API</text>
+      <text class="k m" x="972" y="140" font-size="12">gpt-5-nano</text>
+      <text class="k" x="972" y="164" font-size="12">every agent turn and</text>
+      <text class="k" x="972" y="182" font-size="12">guardrail check</text>
+
+      <text class="k b" x="972" y="328" font-size="16">Exa MCP server</text>
+      <text class="k m" x="972" y="352" font-size="12">web_search_exa</text>
+      <text class="k m" x="972" y="372" font-size="12">web_fetch_exa</text>
+      <text class="k" x="972" y="396" font-size="12">only 2 tools allowed</text>
+
+      <!-- arrows -->
+      <g style="color:var(--ink)" stroke="currentColor" stroke-width="2.5" fill="none" marker-end="url(#ar)">
+        <path d="M155,278 H206"/>
+        <path d="M210,300 H159"/>
+        <path d="M360,265 H466"/>
+        <path d="M560,158 V216"/>
+        <path d="M650,245 L716,140"/>
+        <path d="M650,262 H716"/>
+        <path d="M560,310 V416" stroke-dasharray="8 6"/>
+        <path d="M810,317 V416"/>
+        <path d="M900,280 L956,330"/>
+        <path d="M560,500 V538 H1060 V414"/>
+        <path d="M560,100 V80 H1060 V86"/>
+      </g>
+      <text x="182" y="270" font-size="12" text-anchor="middle">ask</text>
+      <text x="182" y="318" font-size="12" text-anchor="middle">stream</text>
+      <text x="413" y="256" font-size="12" text-anchor="middle" class="m">run_streamed</text>
+      <text x="568" y="194" font-size="12">checks input</text>
+      <text x="568" y="372" font-size="12">handoff</text>
+      <text x="802" y="372" font-size="12" text-anchor="end">RAG lookup</text>
+      <text x="800" y="76" font-size="12" text-anchor="middle">all LLM calls over HTTPS</text>
+      <text x="800" y="532" font-size="12" text-anchor="middle">live prices</text>
+    </svg>
+    </div>
+    <figcaption>Solid arrows into the Planner and Nutrition Assistant are tool calls: the Advisor stays in charge and gets their answer back. The dashed arrow is a handoff: the Price Checker replies to the user directly.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>What each part is, and where it lives</h3>
+      <table class="stack">
+        <thead><tr><th>Part</th><th>Role</th><th>File</th></tr></thead>
+        <tbody>
+          <tr><td>Chainlit app</td><td>Login, starters, settings, per-chat memory, streaming, step UI</td><td class="nw"><code>agentic_chatbot.py</code></td></tr>
+          <tr><td>Agent graph</td><td>Advisor, Planner, Nutrition Assistant, Price Checker, guardrail</td><td class="nw"><code>nutrition_agent.py</code></td></tr>
+          <tr><td>RAG tool</td><td><code>calorie_lookup_tool</code>: top 3 matches from ChromaDB, run off the event loop</td><td class="nw"><code>nutrition_agent.py</code></td></tr>
+          <tr><td>Vector store</td><td>Built once from <code>calories.csv</code>, committed to the repo</td><td class="nw"><code>rag_setup/create_chroma_db.py</code>, <code>chroma/</code></td></tr>
+          <tr><td>Brutalist theme</td><td>Colours, fonts, borders, login poster, logo</td><td class="nw"><code>public/theme.json</code>, <code>brutalist.css</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>How it gets to Render</h3>
+      <table class="stack">
+        <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td>Push</td><td>Code goes to GitHub <code>shashank1242/Diet_agent</code>, branch <code>main</code></td></tr>
+          <tr><td>Build</td><td><code>pip install -r requirements.txt</code> on Python 3.13.5</td></tr>
+          <tr><td>Start</td><td><code>chainlit run agentic_chatbot.py --port 10000 --host 0.0.0.0</code></td></tr>
+          <tr><td>Secrets</td><td>OpenAI key, Exa key, auth secret and login set as Render environment variables, never in Git</td></tr>
+          <tr><td>Warm-up</td><td>RAG store and embedding model load in a background thread at startup</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="request"><div class="wrap">
+  <h2>One message takes 20 seconds, and two thirds of it is the calorie tool</h2>
+  <p>A real MLflow trace for <i>“How many calories are in 2 boiled eggs and a banana?”</i>, recorded on the laptop. Answer: about 261 kcal, using 9,525 tokens. The chart shows each span on a shared 0–20 s clock; nested rows run inside the row above them.</p>
+  <div class="card wf" id="wf">
+    <div class="axis"><span>Span</span><div class="ticks"><span style="left:0">0 s</span><span style="left:25%">5</span><span style="left:50%">10</span><span style="left:75%">15</span><span style="left:100%">20 s</span></div><span></span></div>
+    <div id="rows"></div>
+    <div class="key"><span><i style="background:#ffe500"></i>Agent</span><span><i style="background:#ff5ca8"></i>Guardrail</span><span><i style="background:#ffffff"></i>LLM call</span><span><i style="background:#2ee59d"></i>RAG tool</span><span><i style="background:#5b8cff"></i>Exa search</span></div>
+  </div>
+  <p class="note">What the trace shows: the Advisor’s guardrail runs alongside its first LLM call, so it costs no waiting time. The Nutrition Assistant’s guardrail finished before its first LLM call started, adding about 2.8 s. The two RAG lookups (eggs, banana) ran in parallel in under 0.5 s; most of the time is spent in five LLM round trips.</p>
+</div></section>
+
+<section class="band" id="monitoring"><div class="wrap">
+  <h2>MLflow monitoring: one line of setup turns on tracing for the whole agent graph</h2>
+  <p>When <code>MLFLOW_TRACKING_URI</code> is set, the app calls <code>mlflow.openai.autolog()</code> at startup. That patches three places, so every message becomes one trace with a nested span for each step. Traces are sent in the background to a local MLflow server, which stores them in SQLite and shows them in its web UI.</p>
+  <figure class="card">
+    <div class="scroll">
+    <svg viewBox="0 0 1200 530" role="img" aria-label="MLflow monitoring architecture: inside the chatbot process, autolog adds a Runner patch, an Agents SDK trace processor and an OpenAI client patch; spans go to a background export queue, then over HTTP to the MLflow server on port 5000, which writes to mlflow.db and serves the MLflow UI. On Render the tracking URI is unset, so this is skipped.">
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      </defs>
+      <rect x="20" y="40" width="1160" height="380" style="fill:var(--zone);stroke:var(--ink)" stroke-width="3"/>
+      <text x="34" y="66" class="b" font-size="15">Your laptop · local demo</text>
+
+      <g stroke="#0a0a0a" stroke-width="2.5">
+        <rect x="44" y="84" width="400" height="320" fill="var(--ink)" stroke="none"/><rect x="40" y="80" width="400" height="320" fill="#ffffff"/>
+        <rect x="60" y="180" width="360" height="60" fill="#ffe500"/>
+        <rect x="60" y="252" width="360" height="60" fill="#ff5ca8"/>
+        <rect x="60" y="324" width="360" height="60" fill="#ffffff"/>
+        <rect x="504" y="219" width="150" height="80" fill="var(--ink)" stroke="none"/><rect x="500" y="215" width="150" height="80" fill="#ffffff"/>
+        <rect x="714" y="194" width="200" height="110" fill="var(--ink)" stroke="none"/><rect x="710" y="190" width="200" height="110" fill="#ffe500"/>
+        <rect x="714" y="344" width="200" height="60" fill="var(--ink)" stroke="none"/><rect x="710" y="340" width="200" height="60" fill="#2ee59d"/>
+        <rect x="964" y="84" width="196" height="320" fill="var(--ink)" stroke="none"/><rect x="960" y="80" width="196" height="320" fill="#ffffff"/>
+      </g>
+      <rect x="500" y="90" width="150" height="70" fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>
+
+      <text class="k b" x="56" y="108" font-size="16">Chatbot process · port 8000</text>
+      <text class="k" x="56" y="134" font-size="13">MLFLOW_TRACKING_URI is set, so this runs:</text>
+      <text class="k m" x="56" y="156" font-size="12">mlflow.openai.autolog()</text>
+      <text class="k b" x="74" y="205" font-size="14">Runner patch</text>
+      <text class="k" x="74" y="227" font-size="12">root span: the question in, the answer out</text>
+      <text class="k b" x="74" y="277" font-size="14">Agents SDK trace processor</text>
+      <text class="k" x="74" y="299" font-size="12">agents, tools, handoffs, guardrails</text>
+      <text class="k b" x="74" y="349" font-size="14">OpenAI client patch</text>
+      <text class="k" x="74" y="371" font-size="12">each LLM call: prompt, reply, tokens, time</text>
+
+      <text x="575" y="120" font-size="13" text-anchor="middle" class="b">OpenAI Traces</text>
+      <text x="575" y="140" font-size="12" text-anchor="middle">no longer sent there</text>
+
+      <text class="k b" x="575" y="248" font-size="15" text-anchor="middle">Export queue</text>
+      <text class="k" x="575" y="270" font-size="12" text-anchor="middle">background thread</text>
+
+      <text class="k b" x="810" y="224" font-size="16" text-anchor="middle">MLflow server</text>
+      <text class="k m" x="810" y="246" font-size="13" text-anchor="middle">127.0.0.1:5000</text>
+      <text class="k" x="810" y="268" font-size="12" text-anchor="middle">experiment</text>
+      <text class="k m" x="810" y="286" font-size="11" text-anchor="middle">nutrition-chatbot</text>
+
+      <text class="k m b" x="810" y="366" font-size="13" text-anchor="middle">mlflow.db</text>
+      <text class="k" x="810" y="386" font-size="12" text-anchor="middle">SQLite: kept after restart</text>
+
+      <text class="k b" x="974" y="108" font-size="16">MLflow UI</text>
+      <text class="k b" x="974" y="146" font-size="14">Traces</text><text class="k" x="974" y="164" font-size="12">span tree per message</text>
+      <text class="k b" x="974" y="204" font-size="14">Dashboard</text><text class="k" x="974" y="222" font-size="12">latency, tokens over time</text>
+      <text class="k b" x="974" y="262" font-size="14">Issues</text><text class="k" x="974" y="280" font-size="12">AI quality checks</text>
+      <text class="k b" x="974" y="320" font-size="14">Sessions, evaluation</text><text class="k" x="974" y="338" font-size="12">group and score runs</text>
+      <g stroke="#0a0a0a" stroke-width="1"><line x1="974" y1="182" x2="1142" y2="182"/><line x1="974" y1="240" x2="1142" y2="240"/><line x1="974" y1="298" x2="1142" y2="298"/></g>
+
+      <g style="color:var(--ink)" stroke="currentColor" stroke-width="2.5" fill="none" marker-end="url(#ar2)">
+        <path d="M420,210 H460 V354 H420 M420,282 H460" marker-end="none"/>
+        <path d="M460,255 H496"/>
+        <path d="M650,255 H706"/>
+        <path d="M810,304 V336"/>
+        <path d="M910,245 H956"/>
+        <path d="M440,125 H496" stroke-dasharray="6 5"/>
+      </g>
+      <g style="color:var(--ink)" stroke="currentColor" stroke-width="3"><line x1="462" y1="115" x2="476" y2="135"/><line x1="476" y1="115" x2="462" y2="135"/></g>
+      <text x="678" y="246" font-size="12" text-anchor="middle">HTTP</text>
+      <text x="818" y="325" font-size="12">writes</text>
+      <text x="933" y="236" font-size="12" text-anchor="middle">reads</text>
+
+      <rect x="20" y="440" width="1160" height="78" style="fill:var(--card);stroke:var(--ink)" stroke-width="3"/>
+      <text x="34" y="466" class="b" font-size="15">On Render</text>
+      <text x="34" y="488" font-size="14">MLFLOW_TRACKING_URI is not set, so the whole MLflow block is skipped and the live chatbot runs exactly as before.</text>
+      <text x="34" y="507" font-size="14">Any MLflow error is caught, so monitoring can never break the app.</text>
+    </svg>
+    </div>
+    <figcaption>autolog adds hooks around existing functions instead of logging calls inside the agents. By default it also replaces the Agents SDK’s own exporter, so while MLflow is on, these traces stop appearing in the OpenAI dashboard.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>Class MLflow ideas, mapped onto this project</h3>
+      <table class="stack">
+        <thead><tr><th>In class</th><th>Here</th></tr></thead>
+        <tbody>
+          <tr><td>Experiment</td><td><code>nutrition-chatbot</code></td></tr>
+          <tr><td>Run</td><td>One trace per chat message</td></tr>
+          <tr><td>Parameters</td><td>Model, prompts, tool inputs on each span</td></tr>
+          <tr><td>Metrics</td><td>Latency per span, input and output tokens</td></tr>
+          <tr><td>Artifacts</td><td>The full span tree with inputs and outputs</td></tr>
+          <tr><td>Monitoring</td><td>Dashboard trends across all traces</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Running it before the viva</h3>
+      <table class="stack">
+        <thead><tr><th>Terminal</th><th>Command, from the repo root</th></tr></thead>
+        <tbody>
+          <tr><td>First</td><td><code>.venv\Scripts\mlflow.exe server --host 127.0.0.1 --port 5000 --backend-store-uri sqlite:///mlflow.db</code></td></tr>
+          <tr><td>Second</td><td><code>cd multi_agent_chatbot && ..\.venv\Scripts\chainlit.exe run agentic_chatbot.py --port 8000</code></td></tr>
+          <tr><td>Browser</td><td>Chat at <code>localhost:8000</code>, then open <code>127.0.0.1:5000</code> → Traces</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Start MLflow first: the app connects to it once, at startup.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="decisions"><div class="wrap">
+  <h2>Design choices worth defending in the viva</h2>
+  <ul class="dec two">
+    <li><b>Agents as tools for calories and plans, handoff for prices</b>The Advisor needs the calorie and plan results back so it can combine them into one answer. Price questions are a separate job, so the Price Checker takes over the conversation.</li>
+    <li><b>Guardrail on the entry agent and the Nutrition Assistant</b>Off-topic messages are stopped before any real work. The trace shows the cost: the inner check adds about 2.8 s, a clear place to optimise.</li>
+    <li><b>RAG first, web search second</b>The local store answers common foods in under half a second with no API cost. Exa is a fallback for foods missing from the 2,225-item table, such as paneer.</li>
+    <li><b>Vector store committed to Git</b>Render’s free tier has no persistent disk, so the 12 MB ChromaDB folder ships with the code and needs no build step.</li>
+    <li><b>Exa limited to two tools, 20 s connect timeout</b>Fewer tools means shorter prompts and clearer tool choice. If Exa is down, the chat still starts.</li>
+    <li><b>MLflow is optional and local</b>Tracing turns on only when its URI is set, and errors are caught, so the deployed app never depends on the monitoring server.</li>
+  </ul>
+  <footer><p>Timings are from one trace recorded on 11 Dec 2026 with <code>gpt-5-nano</code>; other questions and network conditions will differ.</p></footer>
+</div></section>
+
+<script>
+{
+  const T = 20.21;
+  const C = {agent:'#ffe500', guard:'#ff5ca8', llm:'#ffffff', rag:'#2ee59d', exa:'#5b8cff'};
+  const spans = [
+    ['Breakfast Advisor', 0, 0.06, 20.15, 'agent'],
+    ['Topic guardrail', 1, 0.06, 4.34, 'guard'],
+    ['LLM: Advisor picks a tool', 1, 0.08, 3.25, 'llm'],
+    ['calorie-calculator tool', 1, 3.33, 13.62, 'agent'],
+    ['Topic guardrail (inner)', 2, 3.33, 2.77, 'guard'],
+    ['LLM: plan lookups', 2, 6.13, 2.91, 'llm'],
+    ['RAG lookup × 2', 2, 9.05, 0.47, 'rag'],
+    ['LLM: read results', 2, 9.52, 3.24, 'llm'],
+    ['Exa web search', 2, 12.77, 1.24, 'exa'],
+    ['LLM: write numbers', 2, 14.01, 2.93, 'llm'],
+    ['LLM: Advisor final answer', 1, 16.95, 3.26, 'llm']
+  ];
+  const rows = document.getElementById('rows');
+  rows.innerHTML = spans.map(([n, d, s, len, k]) =>
+    `<div class="row"><span class="lab d${d}" title="${n}">${n}</span><div class="track"><span class="bar" style="left:${(s / T * 100).toFixed(2)}%;width:${(len / T * 100).toFixed(2)}%;background:${C[k]}"></span></div><span class="dur">${len.toFixed(1)} s</span></div>`
+  ).join('');
+}
+</script>
+</body>
+</html>
