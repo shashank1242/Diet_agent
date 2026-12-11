@@ -213,6 +213,7 @@ BREAKFAST_PLANNER_INSTRUCTIONS = """
 * You are a helpful assistant that helps with healthy breakfast choices.
 * You give concise answers.
 Given the user's preferences prompt, come up with different breakfast meals that are healthy and fit for a busy person.
+* Suggest 3 meals unless the user asks for a different number. List each meal's main ingredients with quantities for one serving.
 * Explicitly mention the meal's names in your response along with a sentence of why this is a healthy choice.
 """
 
@@ -231,10 +232,13 @@ BREAKFAST_ADVISOR_INSTRUCTIONS = f"""{RECOMMENDED_PROMPT_PREFIX}
        use the calorie-calculator tool and answer with its result.
     B) Breakfast or meal plan request:
        1) Use the breakfast-planner tool to plan a number of healthy breakfast options.
-       2) Use the calorie-calculator tool to calculate the calories for the meals and their ingredients.
+       2) Call the calorie-calculator tool ONCE, passing all the meals and their ingredients together in a single request
+          (never one call per meal: each call is slow).
        3) Create a meal plan: for each meal give a name, the ingredients, and the calories.
     C) The user asks about prices, cost or budget (now or as a follow-up to an earlier plan):
        hand off the breakfast meals and calories to the Breakfast Price Checker Assistant.
+       Only hand off when the user's latest message explicitly asks about price, cost, budget, money or ₹/rupees.
+       Plan and calorie requests (A, B) never include prices: finish them yourself and do not hand off.
 * Use Markdown and be concise.
 """
 
@@ -244,15 +248,16 @@ def build_nutrition_agent(exa_server: MCPServerStreamableHttp | None = None) -> 
     mcp_servers = [exa_server] if exa_server is not None else []
     settings = _model_settings()
 
-    # 1st agent: the "Calorie Agent" (RAG + Exa web search), guarded
-    calorie_agent_with_search_guarded = Agent(
+    # 1st agent: the "Calorie Agent" (RAG + Exa web search)
+    calorie_agent_with_search = Agent(
         name="Nutrition Assistant",
         model=MODEL,
         model_settings=settings,
         instructions=CALORIE_AGENT_INSTRUCTIONS,
         tools=[calorie_lookup_tool],
         mcp_servers=mcp_servers,
-        input_guardrails=[food_topic_guardrail],
+        # No input guardrail here: this agent only runs as a tool of the Breakfast Advisor, whose
+        # guardrail has already checked the user's message (a second check cost ~2.8 s per call).
     )
 
     # 2nd agent: healthy breakfast planner
@@ -264,7 +269,7 @@ def build_nutrition_agent(exa_server: MCPServerStreamableHttp | None = None) -> 
     )
 
     # Convert agents to tools
-    calorie_calculator_tool = calorie_agent_with_search_guarded.as_tool(
+    calorie_calculator_tool = calorie_agent_with_search.as_tool(
         tool_name="calorie-calculator",
         tool_description="Use this tool to calculate the calories of a food or a meal and its ingredients",
     )

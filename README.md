@@ -10,7 +10,7 @@ Full diagrams (agent graph, a timed request, MLflow monitoring): [`docs/architec
 ```
 User ─▶ 🛡️ food_topic_guardrail ─▶ 🧭 Breakfast Advisor (orchestrator / entry agent)
                                     ├─ 🔧 breakfast-planner   = 🍳 Breakfast Planner Assistant   (agent as tool)
-                                    ├─ 🔧 calorie-calculator  = 🔢 Nutrition Assistant (guarded)  (agent as tool)
+                                    ├─ 🔧 calorie-calculator  = 🔢 Nutrition Assistant           (agent as tool)
                                     │        ├─ calorie_lookup_tool → RAG: ChromaDB "nutrition_db", 2,225 foods
                                     │        └─ web_search_exa      → MCP: Exa search (https://mcp.exa.ai)
                                     └─ 🤝 handoff ─▶ 💰 Breakfast Price Checker Assistant (INR, uses Exa)
